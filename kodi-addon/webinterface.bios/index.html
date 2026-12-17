@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0b0c10">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Bios">
+  <title>Bios</title>
+  <link rel="manifest" href="/addons/webinterface.bios/manifest.json">
+  <link rel="icon" href="/addons/webinterface.bios/icon-192.png">
+  <link rel="apple-touch-icon" href="/addons/webinterface.bios/icon-192.png">
+  <style>
+    html, body { margin: 0; background: #0b0c10; color: #9aa1b2; font: 15px system-ui, sans-serif; }
+    .boot { min-height: 100vh; display: grid; place-items: center; }
+  </style>
+  <script>
+  /* Loader: the app itself lives on the web server (Dokploy) so it can be updated without
+   * reinstalling this add-on. This page stays on Kodi, so the app talks to Kodi same-origin.
+   * Falls back to the copy bundled in this add-on when the server cannot be reached.
+   *   ?remote=https://other.host/  use another server (remembered)
+   *   ?remote=local                always use the bundled copy (remembered)
+   *   ?remote=                     back to the default server            */
+  (function () {
+    var DEFAULT_REMOTE = 'https://bios.joranit.com/';
+    var LOCAL = '/addons/webinterface.bios/';
+    var remote = DEFAULT_REMOTE;
+    try {
+      var q = new URLSearchParams(location.search).get('remote');
+      if (q !== null) {
+        if (q === '') localStorage.removeItem('bios:remote');
+        else localStorage.setItem('bios:remote', q);
+      }
+      remote = localStorage.getItem('bios:remote') || DEFAULT_REMOTE;
+    } catch (e) { /* storage blocked: use default */ }
+    if (remote === 'local') remote = LOCAL;
+    if (remote.slice(-1) !== '/') remote += '/';
+
+    var stamp = Math.floor(Date.now() / 60000);   // at most a minute behind the server
+    var css = document.createElement('link');
+    css.rel = 'stylesheet';
+    document.head.appendChild(css);
+
+    function load(base, isFallback) {
+      window.__biosSource = isFallback ? 'local' : base;
+      css.href = base + 'style.css?t=' + stamp;
+      var s = document.createElement('script');
+      var done = false;
+      var timer = setTimeout(function () { if (!done) fail(); }, 6000);
+      function fail() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        s.remove();
+        if (!isFallback) load(LOCAL, true);
+        else document.querySelector('.boot').textContent = 'Bios kon niet laden.';
+      }
+      s.onload = function () { done = true; clearTimeout(timer); };
+      s.onerror = fail;
+      s.src = base + 'app.js?t=' + stamp;
+      document.head.appendChild(s);
+    }
+    load(remote, remote === LOCAL);
+  })();
+  </script>
+</head>
+<body>
+  <div class="boot">Bios laden...</div>
+</body>
+</html>
